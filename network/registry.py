@@ -22,3 +22,6 @@ class Registry:
 
     def get(self, name):
         return self._agents[name] # raises KeyError if unknown
+
+    def find_by_skill(self, skill: str) -> list[AgentProfile]:
+        return [agent for agent in self._agents.values() if skill in agent.skills]
