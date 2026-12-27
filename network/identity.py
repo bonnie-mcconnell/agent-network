@@ -1,11 +1,14 @@
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.exceptions import InvalidSignature
 
-private_a = Ed25519PrivateKey.generate()
-public_a = private_a.public_key()
 
-message = b"I am agent A"
-signature = private_a.sign(message) # create signature
+def new_keypair():
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key()
+    return (private_key, public_key)
+
+def sign(private_key, message):
+    return private_key.sign(message)
 
 def is_genuine(public_key, signature, message):
     try:
@@ -13,11 +16,3 @@ def is_genuine(public_key, signature, message):
         return True
     except InvalidSignature:
         return False
-
-print(is_genuine(public_a, signature, message))
-
-private_b = Ed25519PrivateKey.generate()
-fake_signature = private_b.sign(message)
-
-print(is_genuine(public_a, fake_signature, message))        # B posing as A
-print(is_genuine(public_a, signature, b"I am agent B"))
