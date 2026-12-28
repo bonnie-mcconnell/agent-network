@@ -3,7 +3,7 @@
 Agents that find each other, sign their work, and earn trust by having it checked.
 Three of them clean, total and check a messy sales file. Bad agents try to cheat.
 
-**[Watch the demo](PASTE_VIDEO_LINK)** (3 minutes, silent) · **[Read the one-page report](REPORT.md)**
+**[Watch the demo](AgentNetwork_BonnieMcConnell_Demo.mp4)** (3 minutes, silent) · **[Read the one-page report](REPORT.md)**
 
 ## Start here (Windows PowerShell)
 
