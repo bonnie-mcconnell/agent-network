@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+from network.identity import is_genuine
+
 
 @dataclass(frozen=True)
 class AgentProfile:
@@ -26,9 +28,7 @@ class Registry:
     def find_by_skill(self, skill: str) -> list[AgentProfile]:
         return [agent for agent in self._agents.values() if skill in agent.skills]
 
-    def best_for(self, skill: str, reputation):
-        agents = self.find_by_skill(skill)
-        if not agents:
-            raise LookupError(f"No agent has skill: {skill}")
-        return max(agents, key=lambda a: reputation.score(a.name))
-
+    def signer_of(self, message: bytes, signature: bytes) -> str | None:
+        """Which registered agent's key made this signature, if any."""
+        return next((p.name for p in self._agents.values()
+                     if is_genuine(p.public, signature, message)), None)

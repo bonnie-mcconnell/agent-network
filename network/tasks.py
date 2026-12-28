@@ -1,26 +1,67 @@
 import json
+import threading
+import time
+from uuid import uuid4
+
+from network.control import ensure_running, is_suspended, log
 from network.identity import is_genuine
 
 
-def request(task, worker, registry):
-    """Send a task and return the result, only if the reply is authentic."""
-    message, signature = worker.handle(task)
-    name = worker.profile.name
-    public = registry.get(name).public  # trust the registry's key, not the worker's
+TIME_LIMIT = 90  # seconds an agent may work on one task
 
-    if not is_genuine(public, signature, message):
+
+def wait_for(task, worker):
+    """Run the agent aside, so a person can stop or suspend it while it works."""
+    box = []
+    thread = threading.Thread(target=lambda: box.append(worker.handle(task)),
+                              daemon=True)
+    thread.start()
+    deadline = time.monotonic() + TIME_LIMIT
+    while thread.is_alive():
+        ensure_running()
+        if is_suspended(worker.profile.name) or time.monotonic() > deadline:
+            return None  # its answer, if one ever comes, is thrown away
+        thread.join(0.05)
+    return box[0] if box else None
+
+
+def new_task(skill, data):
+    return {"id": str(uuid4()), "skill": skill, "input": data}
+
+
+def request(task, worker, registry, reputation=None):
+    """Send a task and return the result, only if allowed and authentic."""
+    ensure_running()
+    name = worker.profile.name
+    profile = registry.get(name)
+
+    if is_suspended(name):
+        log("refused", name, "suspended by a person")
+        return None
+
+    if task["skill"] not in profile.permissions:
+        log("refused", name, f"no permission for {task['skill']}")
+        return None
+
+    answer = wait_for(task, worker)
+    if answer is None:
+        log("abandoned", name, "timed out, suspended or gave no reply")
+        return None
+    message, signature = answer
+    ensure_running()  # a person may have stopped us while the agent worked
+
+    if not is_genuine(profile.public, signature, message):
+        log("rejected", name, "signature does not match the registered key")
+        forger = registry.signer_of(message, signature)
+        if forger and reputation:
+            reputation.record_abuse(forger)
+            log("penalty", forger, f"signed a reply claiming to be {name}")
         return None
 
     reply = json.loads(message)
     if reply["task_id"] != task["id"] or reply["agent"] != name:
+        log("rejected", name, "reply is for a different task or agent")
         return None
+
+    log("reply", name, f"signed reply accepted for {task['skill']}")
     return reply["result"]
-
-
-def run_task(task, worker, registry, reputation, check):
-    result = request(task, worker, registry)
-    if result is None:  # unproven reply: reject, no score change
-        return False
-    passed = check(task["input"], result)
-    reputation.record_result(worker.profile.name, passed)
-    return passed
