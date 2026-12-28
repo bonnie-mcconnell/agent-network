@@ -1,7 +1,6 @@
 """Only owners a person has approved can add agents, by signing each profile."""
-import json
 
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+import json
 
 from network.identity import is_genuine, sign
 from network.registry import Registry
@@ -9,9 +8,16 @@ from network.registry import Registry
 
 def profile_bytes(profile):
     """Everything the owner vouches for, including key and permissions."""
-    key = profile.public.public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
-    return json.dumps([profile.name, profile.owner, sorted(profile.skills),
-                       sorted(profile.permissions), key]).encode()
+    key = profile.public.public_bytes_raw().hex()
+    return json.dumps(
+        [
+            profile.name,
+            profile.owner,
+            sorted(profile.skills),
+            sorted(profile.permissions),
+            key,
+        ]
+    ).encode()
 
 
 def certify(owner_private_key, profile):
