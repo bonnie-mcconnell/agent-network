@@ -1,7 +1,10 @@
-region,amount
-Waikato,120.50
-Otago,80.00
-Waikato,45.25
-Auckland,200.10
-Otago,19.90
-Auckland,54.90
+order_id,region,amount
+1001,Waikato,120.50
+1002,otago,80.00
+1003, WAIKATO ,45.25
+1004,Auckland,"$1,200.10"
+1005,Otgo,19.90
+1006,Auckland,54.90
+1006,Auckland,54.90
+1007,Otago,
+1008,Waikato,-15.00

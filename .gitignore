@@ -4,3 +4,8 @@ __pycache__/
 *.pyc
 *.pem
 *.db
+# files the running network creates
+activity.log
+settings.json
+STOP
+state.json

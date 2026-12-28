@@ -1,43 +1,49 @@
-import csv
-from decimal import Decimal
+import sys
 
-from agents.calculator import summarise
-from agents.checker import verify
-from agents.planner import plan
-from network.agent import Agent
-from network.registry import Registry
-from network.team import run_team
-from network.trust import Reputation
+from agents.brain import model_name
+from agents.suggest import suggest
+from demo_setup import build_network, load_sales
+from network.control import Stopped, read_settings
 
 
-def load_sales(path):
-    with open(path, newline="") as file:
-        return [[row["region"], int(Decimal(row["amount"]) * 100)]
-                for row in csv.DictReader(file)]
-
-
-def lazy_summarise(rows):
-    return {region: 0 for region, _ in rows}
+def show_profiles(network):
+    print("Agent         Owner    Can do              Allowed     Score")
+    for name, agent in network.agents.items():
+        p = agent.profile
+        print(f"{name:13} {p.owner:8} {', '.join(sorted(p.skills)):19} "
+              f"{', '.join(p.permissions):11} "
+              f"{network.reputation.score(name)}")
 
 
 def main():
-    rows = load_sales("data/sales.csv")
-    registry, reputation = Registry(), Reputation()
-    planner = Agent("planner", "bonnie", "plan", plan)
-    team = [
-        planner,
-        Agent("lazy-calc", "mallory", "summarise", lazy_summarise),
-        Agent("calc", "bonnie", "summarise", summarise),
-        Agent("checker", "bonnie", "verify", verify),
-    ]
-    agents = {agent.profile.name: agent for agent in team}
-    for agent in team:
-        registry.register(agent.profile)
-
-    for attempt in (1, 2):
-        name, passed, totals = run_team(rows, planner, agents, registry, reputation)
-        print(f"Round {attempt}: {name} passed={passed} "
-              f"score={reputation.score(name)} totals={totals}")
+    network, rows = build_network(), load_sales("data/sales.csv")
+    print(f"Lead agent decides with: {model_name() or 'fixed rules'}")
+    show_profiles(network)
+    network.delay = 2 if "--slow" in sys.argv else 0
+    try:
+        result = network.run_job(network.agents["cleaner"], rows,
+                                 read_settings()["aliases"])
+    except (Stopped, LookupError) as reason:
+        print(reason)
+        return
+    if result is None:
+        print("Job rejected. See: python -m network.console timeline")
+        return
+    print(f"\nTotalled by {result['worker']}, checked by {result['checker']}")
+    for region, cents in sorted(result["totals"].items()):
+        print(f"  {region:9} ${cents / 100:,.2f}")
+    print("Rows left out:")
+    by_line = {row["line"]: row for row in rows}
+    for line, reason in result["rejected"]:
+        print(f"  line {line}: {reason}")
+        if reason == "unknown region":
+            text = by_line[line]["region"].strip()
+            guess, source = suggest(text)
+            if guess:
+                print(f"    {source} suggests {guess}. To accept: "
+                      f"python -m network.console approve {text} {guess}")
+    print()
+    show_profiles(network)
 
 
 if __name__ == "__main__":
