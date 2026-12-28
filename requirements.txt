@@ -1,2 +1,2 @@
-cryptography
+cryptography>=40
 pytest

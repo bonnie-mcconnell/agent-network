@@ -9,3 +9,5 @@ activity.log
 settings.json
 STOP
 state.json
+
+*.lock
