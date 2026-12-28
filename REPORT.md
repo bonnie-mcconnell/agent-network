@@ -28,10 +28,8 @@ Two more checkers from other owners, acting as a jury, stop the false rejection,
 
 ## AI log
 
-AI log
+**Used for**: explaining signatures, dataclasses and JSON, as well as reviewing and testing code.
 
-Used for: explaining signatures, dataclasses and JSON, as well as reviewing and testing code.
+**What it got wrong**: anyone could claim any owner, its audit was easy to spot, its traps could punish an honest checker, an empty summary switched a trap off, a half-empty reply crashed the network, and stopping an agent cost it points.
 
-What it got wrong: anyone could claim any owner, its audit was easy to spot, its traps could punish an honest checker, an empty summary switched a trap off, a half-empty reply crashed the network, and stopping an agent cost it points.
-
-What I changed or rejected: I rejected its first recommendation, a different problem, and its suggestion of running a model on my laptop.
+**What I changed or rejected**: I rejected its first recommendation, a different problem, several bug fixes that weren't optimal or were overcomplicating things, designed the features and function myself, and rejected its suggestion of running a model on my laptop.
