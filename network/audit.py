@@ -1,8 +1,12 @@
 """Audit the checker with answers the network already knows."""
+
 import copy
 import random
 
 from network.tasks import new_task, request
+
+# What reading a junk claim can raise
+UNREADABLE = (KeyError, IndexError, TypeError, ValueError, AttributeError)
 
 
 def known_case(size):
@@ -12,8 +16,12 @@ def known_case(size):
     for line in range(max(size, 4)):
         region = random.choice(["Waikato", "Otago", "Auckland"])
         cents = random.randint(100, 30000)
-        row = {"line": line, "order_id": str(1000 + line),
-               "region": random.choice([region, region.lower(), f" {region.upper()} "]), "amount": f"${cents / 100:.2f}"}
+        row = {
+            "line": line,
+            "order_id": str(1000 + line),
+            "region": random.choice([region, region.lower(), f" {region.upper()} "]),
+            "amount": f"${cents / 100:.2f}",
+        }
         trap = traps.get(line)
         if trap == "bad amount":
             row["amount"] = "n/a"
@@ -28,26 +36,67 @@ def known_case(size):
             kept.append([line, region, cents])
             totals[region] = totals.get(region, 0) + cents
             receipt.setdefault(region, []).append(line)
-    return {"rows": rows, "aliases": {},
-            "cleaned": {"kept": kept, "rejected": rejected},
-            "summary": {"totals": totals, "receipt": receipt}}
+    return {
+        "rows": rows,
+        "aliases": {},
+        "cleaned": {"kept": kept, "rejected": rejected},
+        "summary": {"totals": totals, "receipt": receipt},
+    }
 
 
 def tamper(case):
-    """Plant one mistake and say which verdict a good checker must give."""
+    """Break a rule in a copy, and say which verdict a good checker must give.
+
+    Editing the claim (adding 1, dropping the last row) could undo a mistake it
+    already had. Breaking a rule cannot.
+    """
     bad = copy.deepcopy(case)
-    totals = bad["summary"]["totals"]
-    mistake = random.choice(["wrong total", "lost row"])
-    if mistake == "wrong total":
-        totals[random.choice(list(totals))] += 1
-        return bad, {"cleaning": True, "totals": False}
-    bad["cleaned"]["kept"].pop()
+    if random.choice(["wrong total", "lost row"]) == "wrong total":
+        try:
+            # Rule: a total equals the sum of its receipt lines
+            totals = bad["summary"]["totals"]
+            region = random.choice(list(totals))
+            cents = {line: value for line, _, value in bad["cleaned"]["kept"]}
+            lines = bad["summary"]["receipt"].get(region, [])
+            totals[region] = 1 + sum(cents.get(line, 0) for line in lines)
+            return bad, {"cleaning": True, "totals": False}
+        except UNREADABLE:
+            pass  # junk summary: the worker must not switch the trap off
+    # Rule: every input line is either kept or rejected
+    line = random.choice(bad["rows"])["line"]
+    for part in ("kept", "rejected"):
+        bad["cleaned"][part] = [r for r in bad["cleaned"][part] if r[0] != line]
     return bad, {"cleaning": False, "totals": False}
+
+
+def fault_is_real(claim, fault):
+    """Test only the one thing the checker says is wrong with the totals."""
+    try:
+        lines = {line: (region, cents) for line, region, cents in claim["cleaned"]["kept"]}
+        totals, receipt = claim["summary"]["totals"], claim["summary"]["receipt"]
+        if fault == "receipt":  # a line missing or used twice, or regions differ
+            used = [line for group in receipt.values() for line in group]
+            return sorted(used) != sorted(lines) or set(totals) != set(receipt)
+        if fault not in receipt:
+            return False
+        group = receipt[fault]
+        wrong_region = any(lines[line][0] != fault for line in group)
+        expected = sum(lines[line][1] for line in group)
+        return wrong_region or type(totals[fault]) is not int or totals[fault] != expected
+    except UNREADABLE:
+        # unreadable summary: "receipt" is a fair complaint, nothing else is
+        return fault == "receipt"
 
 
 def checker_is_reliable(checker, registry, size):
     good = known_case(size)
     cases = [(good, {"cleaning": True, "totals": True}), tamper(known_case(size))]
     random.shuffle(cases)
-    return all(request(new_task("verify", case), checker, registry) == expected
-               for case, expected in cases)
+    for case, expected in cases:
+        verdict = request(new_task("verify", case), checker, registry)
+        # a "no" also carries a fault, so compare only the two answers
+        if not isinstance(verdict, dict) or any(
+            verdict.get(stage) is not right for stage, right in expected.items()
+        ):
+            return False
+    return True

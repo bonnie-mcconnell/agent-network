@@ -1,4 +1,5 @@
 """A local page to watch and control the agents: python -m network.dashboard"""
+
 import json
 import secrets
 from html import escape
@@ -11,26 +12,44 @@ TOKEN = secrets.token_hex(16)  # stops other web pages from pressing the buttons
 
 
 def button(label, *command):
-    return (f'<form method="post"><input type="hidden" name="token" value="{TOKEN}">'
-            f'<input type="hidden" name="command" value="{escape(json.dumps(command))}">'
-            f"<button>{escape(label)}</button></form>")
+    return (
+        f'<form method="post"><input type="hidden" name="token" value="{TOKEN}">'
+        f'<input type="hidden" name="command" value="{escape(json.dumps(command))}">'
+        f"<button>{escape(label)}</button></form>"
+    )
 
 
 def page():
-    agents = (json.loads(control.STATE_FILE.read_text("utf-8"))
-              if control.STATE_FILE.exists() else [])
+    agents = (
+        json.loads(control.STATE_FILE.read_text("utf-8")) if control.STATE_FILE.exists() else []
+    )
     suspended = control.read_settings()["suspended"]
     rows = "".join(
-        "<tr>" + "".join(f"<td>{escape(str(v))}</td>" for v in
-                         (a["name"], a["owner"], ", ".join(a["can"]),
-                          ", ".join(a["allowed"]), a["score"]))
-        + "<td>" + (button("Resume", "resume", a["name"]) if a["name"] in suspended
-                    else button("Suspend", "suspend", a["name"])) + "</td></tr>"
-        for a in agents)
+        "<tr>"
+        + "".join(
+            f"<td>{escape(str(v))}</td>"
+            for v in (
+                a["name"],
+                a["owner"],
+                ", ".join(a["can"]),
+                ", ".join(a["allowed"]),
+                a["score"],
+            )
+        )
+        + "<td>"
+        + (
+            button("Resume", "resume", a["name"])
+            if a["name"] in suspended
+            else button("Suspend", "suspend", a["name"])
+        )
+        + "</td></tr>"
+        for a in agents
+    )
     events = "".join(
         f"<li>{escape(e['time'][11:19])} <b>{escape(e['event'])}</b> "
         f"{escape(e['agent'])}: {escape(e['reason'])}</li>"
-        for e in reversed(control.read_log()[-40:]))
+        for e in reversed(control.read_log()[-40:])
+    )
     stopped = control.STOP_FILE.exists()
     return f"""<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="2">
 <title>Agent network</title>

@@ -3,6 +3,7 @@
 The network issues one ticket per passed job. The review must be signed by the
 agent that did the hiring, and an owner cannot praise their own agents.
 """
+
 from network.control import log
 from network.identity import is_genuine
 

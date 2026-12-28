@@ -6,20 +6,20 @@ from uuid import uuid4
 from network.control import ensure_running, is_suspended, log
 from network.identity import is_genuine
 
-
 TIME_LIMIT = 90  # seconds an agent may work on one task
 
 
-def wait_for(task, worker):
-    """Run the agent aside, so a person can stop or suspend it while it works."""
+def run_aside(work, agent):
+    """Run agent code aside, so a person can stop or suspend it while it works."""
     box = []
-    thread = threading.Thread(target=lambda: box.append(worker.handle(task)),
-                              daemon=True)
+    thread = threading.Thread(target=lambda: box.append(work()), daemon=True)
     thread.start()
     deadline = time.monotonic() + TIME_LIMIT
     while thread.is_alive():
         ensure_running()
-        if is_suspended(worker.profile.name) or time.monotonic() > deadline:
+        if is_suspended(agent.profile.name) or time.monotonic() > deadline:
+            if hasattr(agent, "stop"):
+                agent.stop()  # a separate process can really be ended
             return None  # its answer, if one ever comes, is thrown away
         thread.join(0.05)
     return box[0] if box else None
@@ -43,7 +43,8 @@ def request(task, worker, registry, reputation=None):
         log("refused", name, f"no permission for {task['skill']}")
         return None
 
-    answer = wait_for(task, worker)
+    private_copy = json.loads(json.dumps(task))  # agents must not edit our data
+    answer = run_aside(lambda: worker.handle(private_copy), worker)
     if answer is None:
         log("abandoned", name, "timed out, suspended or gave no reply")
         return None
