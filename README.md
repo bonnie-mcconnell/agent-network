@@ -3,7 +3,11 @@
 Agents that find each other, sign their work, and earn trust by having it checked.
 Three of them clean, total and check a messy sales file. Bad agents try to cheat.
 
+**[Watch the demo](PASTE_VIDEO_LINK)** (3 minutes, silent) · **[Read the one-page report](REPORT.md)**
+
 ## Start here (Windows PowerShell)
+
+You need Python 3. Run these from the project folder.
 
     py -m venv .venv
     .venv\Scripts\Activate.ps1
@@ -11,6 +15,23 @@ Three of them clean, total and check a messy sales file. Bad agents try to cheat
     python demo.py
 
 The demo walks through the whole project. Press Enter to move on.
+
+If PowerShell blocks the activate step, run this first, then try again:
+
+    Set-ExecutionPolicy -Scope Process RemoteSigned
+
+## What the video shows
+
+| Time | What it shows |
+|---|---|
+| 0:15 | Agent profiles |
+| 0:20 | Agents working together, and trust changing who is hired |
+| 0:45 | Impersonation, then fake reviews |
+| 1:05 | Bad work. The colluding checker is random; it was caught in this run |
+| 1:25 | One job with the reason for each decision |
+| 1:55 | Dashboard |
+| 2:30 | `calc` suspended, so the job stops: no usable totaller is left |
+| 2:55 | STOP halts a run |
 
 ## Run one part
 
