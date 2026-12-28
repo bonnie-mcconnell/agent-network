@@ -1,4 +1,4 @@
-from network.identity import new_keypair, sign, is_genuine
+from network.identity import is_genuine, new_keypair, sign
 
 
 def test_genuine_message_passes():
@@ -6,11 +6,13 @@ def test_genuine_message_passes():
     message = b"hello"
     assert is_genuine(public, sign(private, message), message)
 
+
 def test_impostor_is_rejected():
     _, a_public = new_keypair()
     b_private, _ = new_keypair()
     message = b"hello"
     assert not is_genuine(a_public, sign(b_private, message), message)
+
 
 def test_altered_message_is_rejected():
     private, public = new_keypair()

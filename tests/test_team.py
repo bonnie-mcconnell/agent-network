@@ -3,8 +3,7 @@ from network import control
 
 
 def run(network, aliases=None):
-    return network.run_job(network.agents["cleaner"],
-                           load_sales("data/sales.csv"), aliases or {})
+    return network.run_job(network.agents["cleaner"], load_sales("data/sales.csv"), aliases or {})
 
 
 def test_job_recovers_from_bad_agents():

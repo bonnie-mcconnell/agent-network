@@ -1,20 +1,10 @@
-import pytest
-
 from agents.checker import verify
-from network import control
 from network.agent import Agent
 from network.identity import new_keypair
 from network.owners import VerifiedRegistry, certify
 from network.registry import Registry
 from network.tasks import new_task, request
 from network.trust import Reputation
-
-
-@pytest.fixture(autouse=True)
-def temporary_files(tmp_path, monkeypatch):
-    monkeypatch.setattr(control, "STOP_FILE", tmp_path / "STOP")
-    monkeypatch.setattr(control, "LOG_FILE", tmp_path / "activity.log")
-    monkeypatch.setattr(control, "SETTINGS_FILE", tmp_path / "settings.json")
 
 
 def test_crash_is_reported_as_failed_work():

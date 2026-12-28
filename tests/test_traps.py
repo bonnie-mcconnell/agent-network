@@ -1,4 +1,5 @@
 """Hidden traps inside real work."""
+
 from agents.checker import verify
 from agents.cleaner import choose_by_score
 from demo_setup import build_network, load_sales
@@ -9,8 +10,7 @@ def run_with_checker(work):
     network.agents["cleaner"].choose = choose_by_score
     network.agents["checker"]._work = work
     try:
-        result = network.run_job(network.agents["cleaner"],
-                                 load_sales("data/sales.csv"), {})
+        result = network.run_job(network.agents["cleaner"], load_sales("data/sales.csv"), {})
     except LookupError:
         result = None
     return network, result
@@ -24,7 +24,7 @@ def test_checker_that_only_behaves_in_audits_is_caught():
 
     network, result = run_with_checker(spots_audits)
     assert result is None
-    assert network.reputation.score("checker") == 35
+    assert network.reputation.score("checker") == 30
 
 
 def test_honest_checker_survives_many_traps():

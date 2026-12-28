@@ -1,4 +1,5 @@
 """Keep every test's log and settings away from your real ones."""
+
 import pytest
 
 from network import control
