@@ -25,3 +25,10 @@ class Registry:
 
     def find_by_skill(self, skill: str) -> list[AgentProfile]:
         return [agent for agent in self._agents.values() if skill in agent.skills]
+
+    def best_for(self, skill: str, reputation):
+        agents = self.find_by_skill(skill)
+        if not agents:
+            raise LookupError(f"No agent has skill: {skill}")
+        return max(agents, key=lambda a: reputation.score(a.name))
+
