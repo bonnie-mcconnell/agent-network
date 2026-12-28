@@ -2,7 +2,9 @@
 
 It deliberately does not import the cleaner's code.
 """
-from decimal import Decimal, InvalidOperation
+
+import json
+from decimal import Decimal
 
 
 def verify(job):
@@ -11,18 +13,33 @@ def verify(job):
     except (KeyError, TypeError, ValueError, AttributeError):
         cleaning = False
     try:
-        totals = cleaning and _totals_ok(job)
+        fault = _totals_fault(job) if cleaning else None
     except (KeyError, TypeError, ValueError, AttributeError):
-        totals = False
-    return {"cleaning": cleaning, "totals": totals}
+        fault = "receipt"
+    verdict = {"cleaning": cleaning, "totals": cleaning and fault is None}
+    if fault:
+        verdict["fault"] = fault
+    return verdict
 
 
 def _cents(text):
     try:
-        value = Decimal("".join(c for c in text if c not in "$, ")) * 100
-        return int(value) if value > 0 and value == int(value) else None
-    except (InvalidOperation, OverflowError, ValueError):
+        value = Decimal(text.strip().replace("$", "").replace(",", "")) * 100
+        return int(value) if 0 < value <= 10**12 and value == int(value) else None
+    except (ArithmeticError, ValueError):
         return None
+
+
+def _rejection(order_id, region, cents, seen):
+    if not order_id:
+        return "missing order id"
+    if order_id in seen:
+        return "duplicate order"
+    if region is None:
+        return "unknown region"
+    if cents is None:
+        return "bad amount"
+    return None
 
 
 def _cleaning_ok(job):
@@ -30,28 +47,30 @@ def _cleaning_ok(job):
     known.update(job["aliases"])
     kept, rejected, seen = [], [], set()
     for row in job["rows"]:
-        region = known.get(row["region"].strip().lower())
-        cents = _cents(row["amount"])
-        reason = ("duplicate order" if row["order_id"] in seen else
-                  "unknown region" if region is None else
-                  "bad amount" if cents is None else None)
+        order_id = (row["order_id"] or "").strip()
+        region = known.get((row["region"] or "").strip().lower())
+        cents = _cents(row["amount"] or "")
+        reason = _rejection(order_id, region, cents, seen)
         if reason:
             rejected.append([row["line"], reason])
         else:
             kept.append([row["line"], region, cents])
-            seen.add(row["order_id"])
+            seen.add(order_id)
     claim = job["cleaned"]
-    return claim["kept"] == kept and claim["rejected"] == rejected
+    # Compared as JSON text, because 500.0 == 500 in Python
+    return json.dumps([claim["kept"], claim["rejected"]]) == json.dumps([kept, rejected])
 
 
-def _totals_ok(job):
-    """Follow the receipt: each kept line used once, and the sums agree."""
+def _totals_fault(job):
+    """Follow the receipt. Returns None, "receipt" or the region that is wrong."""
     lines = {line: (region, cents) for line, region, cents in job["cleaned"]["kept"]}
     totals, receipt = job["summary"]["totals"], job["summary"]["receipt"]
     used = [line for group in receipt.values() for line in group]
     if sorted(used) != sorted(lines) or set(totals) != set(receipt):
-        return False
-    return all(
-        all(lines[line][0] == region for line in group)
-        and totals[region] == sum(lines[line][1] for line in group)
-        for region, group in receipt.items())
+        return "receipt"
+    for region, group in receipt.items():
+        wrong_region = any(lines[line][0] != region for line in group)
+        expected = sum(lines[line][1] for line in group)
+        if wrong_region or type(totals[region]) is not int or totals[region] != expected:
+            return region
+    return None
