@@ -3,7 +3,7 @@
 import json
 import secrets
 from html import escape
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 from network import console, control
@@ -87,4 +87,4 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print("Open http://127.0.0.1:8000  (Ctrl+C to close)")
-    HTTPServer(("127.0.0.1", 8000), Handler).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", 8000), Handler).serve_forever()
