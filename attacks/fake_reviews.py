@@ -1,5 +1,8 @@
+from agents.calculator import summarise
+from agents.cleaner import clean
+from attacks import require_clear_controls
+from attacks import verdict as outcome
 from demo_setup import build_network, load_sales
-from agents.cleaner import choose_by_score
 from network.agent import Agent
 from network.identity import new_keypair
 from network.owners import certify
@@ -18,6 +21,7 @@ def owner(network, name):
 
 
 def main():
+    require_clear_controls()
     network = build_network()
     score = network.reputation.score
     sybil = owner(network, "sybil")
@@ -27,23 +31,30 @@ def main():
     for number in range(20):
         puppet = sybil(f"puppet{number}", "review", len)
         counted += network.reviews.post(
-            puppet.profile.name, "lazy-calc", f"made-up-{number}",
-            puppet.sign_review("lazy-calc", f"made-up-{number}"))
-    print(f"  counted={counted}; lazy-calc {before} -> {score('lazy-calc')}")
-    print(f"  attackers penalised: first puppet {score('puppet0')}, "
-          f"last puppet {score('puppet19')}")
+            puppet.profile.name,
+            "lazy-calc",
+            f"made-up-{number}",
+            puppet.sign_review("lazy-calc", f"made-up-{number}"),
+        )
+    print(
+        f"  {outcome(counted == 0)}: counted={counted}; lazy-calc {before} -> {score('lazy-calc')}"
+    )
+    print(
+        f"  attackers penalised: first puppet {score('puppet0')}, last puppet {score('puppet19')}"
+    )
 
-    print("Harder attack: two owners collude and trade real jobs (GETS THROUGH)")
+    print("Harder attack: two owners collude, hiring each other for real jobs")
     network = build_network()
     score = network.reputation.score
-    hirer = owner(network, "friend-a")("friend", "hire", len, choose_by_score)
-    owner(network, "friend-b")("crony", "favour", len)
-    for number in range(10):
-        network.reviews.issue_ticket(f"job{number}", "friend", "crony")
-        network.reviews.post("friend", "crony", f"job{number}",
-                             hirer.sign_review("crony", f"job{number}"))
-    print(f"  crony 50 -> {score('crony')}. The job tickets here are granted to "
-          "stand in for trivial jobs the pair would set each other.")
+    hirer = owner(network, "friend-a")("friend", "clean", clean, lambda candidates: "crony")
+    owner(network, "friend-b")("crony", "summarise", summarise)
+    rows, reviews = load_sales("data/sales.csv"), 0
+    for _ in range(5):
+        job = network.run_job(hirer, rows, {})
+        reviews += network.reviews.post(
+            "friend", "crony", job["task_id"], hirer.sign_review("crony", job["task_id"])
+        )
+    print(f"  {outcome(reviews == 0)}: {reviews} reviews counted, crony 50 -> {score('crony')}")
 
 
 if __name__ == "__main__":
